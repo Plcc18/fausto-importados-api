@@ -6,6 +6,7 @@ import com.example.fausto_importados_api.model.Product;
 import com.example.fausto_importados_api.model.enums.Category;
 import com.example.fausto_importados_api.model.enums.Role;
 import com.example.fausto_importados_api.repository.ProductRepository;
+import com.example.fausto_importados_api.security.refresh.RefreshTokenCleanupJob;
 import com.example.fausto_importados_api.support.CampaignFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +35,7 @@ class CampaignHistoryApiTest extends CampaignApiTestSupport {
 
     @Autowired ProductRepository products;
     @Autowired AuditService audit;
+    @Autowired RefreshTokenCleanupJob cleanup;
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -311,6 +313,39 @@ class CampaignHistoryApiTest extends CampaignApiTestSupport {
         Res unknown = get(BASE + "/" + UUID.randomUUID() + "/history");
         assertThat(unknown.status()).isEqualTo(404);
         assertThat(unknown.code()).isEqualTo("not_found");
+    }
+
+    // ───────────────────────────── trilha geral e retenção ─────────────────────────────
+
+    @Test
+    void theGeneralTrailCanBeFilteredByEntityAndAction() throws Exception {
+        String id = create(complete("Natal")).body().path("id").asText();
+        assertThat(put(id, edit(id, "Natal 2026")).status()).isEqualTo(200);
+        audit.recordSuccess(AuditAction.CAMPAIGN_UPDATED, "OUTRA", id, Map.of());
+        String url = "/api/admin/audit";
+
+        JsonNode campaignsOnly = get(url + "?entityType=CAMPAIGN").body().path("content");
+        JsonNode updates = get(url + "?entityType=CAMPAIGN&action=CAMPAIGN_UPDATED").body().path("content");
+        JsonNode everyUpdate = get(url + "?action=CAMPAIGN_UPDATED").body().path("content");
+
+        assertThat(texts(campaignsOnly, "action")).containsExactlyInAnyOrder("CAMPAIGN_CREATED", "CAMPAIGN_UPDATED");
+        assertThat(texts(updates, "entityType")).containsExactly("CAMPAIGN");
+        assertThat(texts(everyUpdate, "entityType")).containsExactlyInAnyOrder("CAMPAIGN", "OUTRA");
+    }
+
+    /** O histórico vive na auditoria: some depois da retenção (1 ano por padrão), e a campanha fica. */
+    @Test
+    void theHistoryLastsAsLongAsTheAuditTrail() throws Exception {
+        String id = create(complete("Natal")).body().path("id").asText();
+
+        clock.set(NOW.plus(Duration.ofDays(365)));
+        cleanup.purgeExpired();
+        assertThat(auditedActions(id)).containsExactly("CAMPAIGN_CREATED");
+
+        clock.advance(Duration.ofSeconds(1));
+        cleanup.purgeExpired();
+        assertThat(auditedActions(id)).isEmpty();
+        assertThat(campaigns.count()).isEqualTo(1);
     }
 
     // ───────────────────────────── helpers ─────────────────────────────

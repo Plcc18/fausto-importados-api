@@ -1,5 +1,7 @@
 package com.example.fausto_importados_api;
 
+import com.example.fausto_importados_api.model.enums.CampaignStatus;
+import com.example.fausto_importados_api.model.enums.CampaignType;
 import com.example.fausto_importados_api.support.TestPostgres;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
@@ -115,11 +117,14 @@ class CampaignMigrationTest {
 
     @Test
     void onlyKnownStatusesTypesAndPrioritiesAreAccepted() {
-        UUID id = insertDraft();
+        UUID id = insertCompleteDraft();
 
-        for (String type : List.of("BLACK_FRIDAY", "CHRISTMAS", "EASTER", "VALENTINES_DAY", "MOTHERS_DAY",
-                "FATHERS_DAY", "CONSUMER_DAY", "STORE_ANNIVERSARY", "CUSTOM")) {
-            update(id, "type = '" + type + "'");
+        // as listas vêm do Java: um valor novo sem migration que o aceite quebra aqui, não em produção
+        for (CampaignType type : CampaignType.values()) {
+            update(id, "type = '" + type.name() + "'");
+        }
+        for (CampaignStatus status : CampaignStatus.values()) {
+            update(id, "status = '" + status.name() + "'");
         }
         update(id, "priority = 100");
 
