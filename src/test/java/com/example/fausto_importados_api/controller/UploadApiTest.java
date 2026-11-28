@@ -3,8 +3,11 @@ package com.example.fausto_importados_api.controller;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import com.example.fausto_importados_api.dto.validation.FieldChecks;
+import com.example.fausto_importados_api.model.User;
 import com.example.fausto_importados_api.model.campaign.CampaignContent;
+import com.example.fausto_importados_api.model.enums.Role;
 import com.example.fausto_importados_api.repository.AuditLogRepository;
+import com.example.fausto_importados_api.repository.UserRepository;
 import com.example.fausto_importados_api.services.CampaignContentValidator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -62,6 +66,8 @@ class UploadApiTest {
     @Autowired ObjectMapper json;
     @Autowired AuditLogRepository auditLog;
     @MockitoBean Cloudinary cloudinary;
+    @Autowired UserRepository users;
+    @Autowired PasswordEncoder passwordEncoder;
 
     private final HttpClient http = HttpClient.newHttpClient();
     private final Uploader uploader = mock(Uploader.class);
@@ -80,10 +86,14 @@ class UploadApiTest {
         when(uploader.upload(any(), anyMap()))
                 .thenReturn(Map.of("secure_url", URL, "width", 1920, "height", 640));
         auditLog.deleteAll();
+        signIn("admin@test.com", "test-password");
+    }
+
+    private void signIn(String email, String password) throws Exception {
         HttpResponse<String> login = http.send(HttpRequest.newBuilder(uri("/auth/login"))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(
-                        "{\"email\":\"admin@test.com\",\"password\":\"test-password\"}"))
+                        json.writeValueAsString(Map.of("email", email, "password", password))))
                 .build(), HttpResponse.BodyHandlers.ofString());
         token = json.readTree(login.body()).path("accessToken").asText();
         assertThat(token).isNotBlank();
@@ -220,6 +230,21 @@ class UploadApiTest {
         token = null;
 
         assertThat(upload(CAMPAIGNS, new Part("file", "a.png", "image/png", png(100))).status()).isEqualTo(401);
+        verify(uploader, never()).upload(any(), anyMap());
+    }
+
+    @Test
+    void aLoggedInCustomerCannotUpload() throws Exception {
+        User customer = new User();
+        customer.setEmail("cliente-" + UUID.randomUUID() + "@test.com");
+        customer.setPassword(passwordEncoder.encode("senha-longa-de-teste"));
+        customer.setRole(Role.USER);
+        customer.setActive(true);
+        users.save(customer);
+        signIn(customer.getEmail(), "senha-longa-de-teste");
+
+        assertThat(upload(CAMPAIGNS, new Part("file", "a.png", "image/png", png(100))).status()).isEqualTo(403);
+        assertThat(upload("/api/upload", new Part("image", "a.png", "image/png", png(100))).status()).isEqualTo(403);
         verify(uploader, never()).upload(any(), anyMap());
     }
 

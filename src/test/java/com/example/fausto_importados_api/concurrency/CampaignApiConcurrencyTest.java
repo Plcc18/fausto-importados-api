@@ -11,6 +11,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.sql.Connection;
+import java.sql.Statement;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -113,6 +115,36 @@ class CampaignApiConcurrencyTest extends ConcurrencyTestSupport {
         assertThat(filtered.status()).isEqualTo(200);
         assertThat(ids(filtered)).containsExactly(newer.toString());
         assertThat(ids(wildcard)).isEmpty();
+    }
+
+    /**
+     * Outra publicação segura o lock além do lock_timeout em todas as tentativas (leva uns 15 s): a requisição
+     * falha, nada vai ao ar, e publicar de novo funciona.
+     *
+     * <p>A resposta deveria ser 409 {@code concurrent_operation}, mas hoje é 500 (A01 em
+     * {@code docs/correcoes-futuras.md}). Ao corrigir, conferir aqui o status, o código e o {@code Retry-After}.
+     */
+    @Test
+    void aPublicationThatCannotGetTheLockPublishesNothing() throws Exception {
+        Session admin = admin();
+        UUID id = save(CampaignStatus.DRAFT, 5, day(10), day(15));
+        String url = BASE + "/" + id + "/publish";
+
+        Res blocked;
+        try (Connection other = dataSource.getConnection()) {
+            other.setAutoCommit(false);
+            try (Statement statement = other.createStatement()) {
+                statement.execute("select pg_advisory_xact_lock(7230001)"); // o mesmo do CampaignConflictGuard
+                blocked = call("POST", url, admin, Map.of("version", 0));
+            } finally {
+                other.rollback();
+                other.setAutoCommit(true);
+            }
+        }
+
+        assertThat(blocked.status()).isGreaterThanOrEqualTo(400);
+        assertThat(campaigns.findById(id).orElseThrow().getStatus()).isEqualTo(CampaignStatus.DRAFT);
+        assertThat(call("POST", url, admin, Map.of("version", 0)).status()).isEqualTo(200);
     }
 
     @Test

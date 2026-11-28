@@ -128,6 +128,27 @@ class CampaignAdminApiTest extends CampaignApiTestSupport {
         assertThat(res.fields()).containsExactly(field);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "2000-01-01T00:00:00Z, 2000-01-02T00:00:00Z",
+            "2100-12-30T00:00:00Z, 2100-12-31T23:59:59Z",
+    })
+    void theFirstAndLastSupportedDatesAreAccepted(String start, String end) throws Exception {
+        Res res = create(Map.of("startsAt", start, "endsAt", end));
+
+        assertThat(res.status()).isEqualTo(201);
+        assertThat(res.body().path("startsAt").asText()).isEqualTo(start);
+        assertThat(res.body().path("endsAt").asText()).isEqualTo(end);
+    }
+
+    @Test
+    void theYear2101IsAlreadyOutOfRange() throws Exception {
+        Res res = create(Map.of("endsAt", "2101-01-01T00:00:00Z"));
+
+        assertThat(res.status()).isEqualTo(400);
+        assertThat(res.fields()).containsExactly("endsAt");
+    }
+
     @Test
     void aCampaignMayLastExactly120Days() throws Exception {
         assertThat(create(Map.of("startsAt", "2027-01-01T00:00:00Z", "endsAt", "2027-05-01T00:00:00Z")).status())
@@ -421,6 +442,8 @@ class CampaignAdminApiTest extends CampaignApiTestSupport {
             "from=ontem,                                        from",
             "to=2026-12-01,                                     to",
             "from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z, to",
+            "from=1999-12-31T23:59:59Z,                         from",
+            "to=2101-01-01T00:00:00Z,                           to",
     })
     void invalidFiltersAreRefused(String query, String field) throws Exception {
         Res res = call("GET", BASE + "?" + query, admin.token(), null, Map.of());

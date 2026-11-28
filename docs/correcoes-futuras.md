@@ -38,4 +38,10 @@ Modelo:
 
 ## Pendências
 
-Nenhuma registrada.
+- [ ] **A01. Publicação travada no banco responde 500 em vez de "tente novamente"** · Menor
+  - *Origem:* teste da T36 (28/11/2026).
+  - *Onde:* `CampaignConflictGuard.lockPublications` e `GlobalExceptionHandler.handleContention`.
+  - *Problema:* se o lock de publicação continua ocupado nas 3 tentativas, o `JdbcTemplate` lança `UncategorizedSQLException` (SQLSTATE `55P03`), que o tratamento de contenção não pega. A API responde 500 em vez de 409 `concurrent_operation` com `Retry-After`, e o painel não explica que basta tentar de novo. Nada vai ao ar. Vale para publicar, ativar, reativar e editar uma publicada, que usam o mesmo lock.
+  - *Como reproduzir:* em outra conexão, abrir uma transação com `select pg_advisory_xact_lock(7230001)` e publicar uma campanha pela API.
+  - *Confirmado com a API rodando em teste (PostgreSQL 18, 28/11/2026):* `CampaignApiConcurrencyTest.aPublicationThatCannotGetTheLockPublishesNothing`, só na publicação.
+  - *Sugestão:* converter o erro em `lockPublications` (ou tratar `UncategorizedSQLException` transitória no handler, com `DbErrors.isTransient`) e apertar o teste.

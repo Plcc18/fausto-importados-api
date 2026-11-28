@@ -245,6 +245,15 @@ class CampaignContentValidatorTest {
     }
 
     @Test
+    void anImageAddressHasAtMost500Characters() {
+        String longest = IMAGE_URL + "?v=" + "a".repeat(500 - IMAGE_URL.length() - 3);
+
+        assertThat(errors(promo(new Image(longest, "Frascos", null, null)))).isEmpty();
+        assertThat(errors(promo(new Image(longest + "a", "Frascos", null, null))))
+                .containsExactly(new InvalidField("content.promoImages[0].image.url", "Use no máximo 500 caracteres."));
+    }
+
+    @Test
     void imageDimensionsMustBePositive() {
         assertThat(fields(errors(promo(new Image(IMAGE_URL, "Frascos", 0, -1)))))
                 .containsExactly("content.promoImages[0].image.width", "content.promoImages[0].image.height");
