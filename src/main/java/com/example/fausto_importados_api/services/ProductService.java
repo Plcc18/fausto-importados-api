@@ -140,7 +140,9 @@ public class ProductService {
             if (imageUrl != null) {
                 product.setImage(imageUrl);
             }
-            return new Change(before, validateAndPersist(product, true));
+            Product saved = validateAndPersist(product, true);
+            transactions.afterCommit(campaignCache::invalidate); // o preço promocional sai do preço cadastrado
+            return new Change(before, saved);
         });
     }
 
@@ -155,7 +157,7 @@ public class ProductService {
             // continua possível (o PATCH não tem como apagar o preço original; isso se faz pelo PUT, como o painel)
             boolean pricesChanged = dto.getPrice() != null || dto.getOriginalPrice() != null;
             Product saved = validateAndPersist(product, pricesChanged);
-            transactions.afterCommit(campaignCache::invalidate); // a loja não mostra produto desativado
+            transactions.afterCommit(campaignCache::invalidate); // preço promocional e produtos ativos
             return new Change(before, saved);
         });
     }

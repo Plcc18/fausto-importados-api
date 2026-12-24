@@ -15,11 +15,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
@@ -30,13 +30,18 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     // Buscar vários produtos ativos de uma vez (evita N+1 ao validar itens de um pedido)
     List<Product> findAllByIdInAndActiveTrue(Collection<UUID> ids);
 
-    /** Quais desses ids existem, ativos ou não. Só os ids: nenhum produto é carregado. */
-    @Query("select p.id from Product p where p.id in :ids")
-    Set<UUID> findExistingIds(@Param("ids") Collection<UUID> ids);
+    record ProductPrice(UUID id, BigDecimal price) {
+    }
 
-    /** Quais desses ids são de produtos ativos. */
-    @Query("select p.id from Product p where p.id in :ids and p.active = true")
-    Set<UUID> findActiveIds(@Param("ids") Collection<UUID> ids);
+    /** O preço dos que existem, ativos ou não. Nenhum produto é carregado. */
+    @Query("select new com.example.fausto_importados_api.repository.ProductRepository$ProductPrice(p.id, p.price) "
+            + "from Product p where p.id in :ids")
+    List<ProductPrice> findPrices(@Param("ids") Collection<UUID> ids);
+
+    /** O preço dos que estão ativos. */
+    @Query("select new com.example.fausto_importados_api.repository.ProductRepository$ProductPrice(p.id, p.price) "
+            + "from Product p where p.id in :ids and p.active = true")
+    List<ProductPrice> findActivePrices(@Param("ids") Collection<UUID> ids);
 
     // Listar produtos ativos
     Page<Product> findAllByActiveTrue(Pageable pageable);

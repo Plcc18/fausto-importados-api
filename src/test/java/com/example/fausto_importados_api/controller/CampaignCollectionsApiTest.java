@@ -10,7 +10,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -29,7 +28,6 @@ class CampaignCollectionsApiTest extends CampaignApiTestSupport {
     @Autowired ProductRepository products;
     @Autowired CampaignCatalog catalog;
     @Autowired JdbcTemplate jdbc;
-    @Autowired TransactionTemplate tx;
 
     // ───────────────────────────── criar e editar ─────────────────────────────
 
@@ -236,21 +234,6 @@ class CampaignCollectionsApiTest extends CampaignApiTestSupport {
         assertThat(create(body(existing(own, "copiada"))).fields()).containsExactly("collections[0].id");
     }
 
-    @Test
-    void discountsAreRefusedUntilTheSecondStage() throws Exception {
-        UUID a = product();
-        Map<String, Object> discounted = collection("ofertas");
-        discounted.put("products", List.of(
-                Map.of("productId", a, "discount", Map.of("type", "PERCENT", "value", 20))));
-
-        Res res = create(body(discounted));
-
-        assertThat(res.status()).isEqualTo(400);
-        assertThat(res.code()).isEqualTo("discount_not_supported");
-        assertThat(res.fields()).containsExactly("collections[0].products[0].discount");
-        assertThat(campaigns.count()).isZero();
-    }
-
     // ───────────────────────────── produtos ─────────────────────────────
 
     @Test
@@ -266,7 +249,8 @@ class CampaignCollectionsApiTest extends CampaignApiTestSupport {
         assertThat(res.status()).isEqualTo(201);
         assertThat(productIds(res.body().path("collections").path(0))).containsExactly(inactive, active);
         UUID id = UUID.fromString(res.body().path("id").asText());
-        var store = tx.execute(status -> catalog.publicCollections(campaigns.findDetailById(id).orElseThrow()));
+        var campaign = campaigns.findDetailById(id).orElseThrow();
+        var store = CampaignCatalog.publicCollections(campaign, catalog.activePrices(campaign).keySet());
         assertThat(store).extracting("slug").containsExactly("ofertas", "so-inativo");
         assertThat(store.get(0).productIds()).containsExactly(active);
         assertThat(store.get(1).productIds()).isEmpty();

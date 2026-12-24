@@ -29,7 +29,7 @@ class PublicCampaignApiTest extends CampaignApiTestSupport {
     private static final String ACTIVE = "/api/campaigns/active";
 
     private static final String[] PUBLIC_FIELDS = {
-            "id", "type", "startsAt", "endsAt", "updatedAt", "theme", "content", "collections"};
+            "id", "type", "startsAt", "endsAt", "updatedAt", "theme", "content", "collections", "prices"};
 
     @Autowired ProductRepository products;
 
@@ -201,6 +201,8 @@ class PublicCampaignApiTest extends CampaignApiTestSupport {
             assertThat(shown.get(field).isNull()).as(field).isTrue();
         }
         assertThat(shown.path("collections")).isEmpty();
+        assertThat(shown.path("prices").isArray()).isTrue();
+        assertThat(shown.path("prices")).isEmpty();
     }
 
     @Test

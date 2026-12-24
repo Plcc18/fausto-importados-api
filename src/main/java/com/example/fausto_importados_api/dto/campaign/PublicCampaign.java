@@ -14,6 +14,8 @@ import java.util.UUID;
  *
  * <p>No ar, {@code type}, {@code startsAt}, {@code endsAt} e {@code theme} sempre vêm preenchidos; na prévia de um
  * rascunho podem ser nulos. {@code content} pode ser nulo nos dois casos.
+ *
+ * @param prices só os produtos ativos que ficam mais baratos com a campanha; vazia = nenhum desconto
  */
 public record PublicCampaign(
         UUID id,
@@ -23,6 +25,7 @@ public record PublicCampaign(
         Instant updatedAt,
         CampaignTheme theme,
         CampaignContent content,
-        List<PublicCollection> collections
+        List<PublicCollection> collections,
+        List<PublicPrice> prices
 ) {
 }

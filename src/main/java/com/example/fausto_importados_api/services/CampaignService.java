@@ -16,6 +16,7 @@ import com.example.fausto_importados_api.mapper.CampaignMapper;
 import com.example.fausto_importados_api.model.AuditLog;
 import com.example.fausto_importados_api.model.Campaign;
 import com.example.fausto_importados_api.model.CampaignCollection;
+import com.example.fausto_importados_api.model.CampaignProduct;
 import com.example.fausto_importados_api.model.enums.CampaignStatus;
 import com.example.fausto_importados_api.repository.AuditLogRepository;
 import com.example.fausto_importados_api.repository.CampaignRepository;
@@ -273,7 +274,10 @@ public class CampaignService {
             collection.setTitle(input.title());
             collection.setSlug(input.slug());
             collection.setPosition(input.position());
-            collection.replaceProducts(input.products().stream().map(CollectionInput.Product::productId).toList());
+            collection.setDiscount(input.discount());
+            collection.replaceEntries(input.products().stream()
+                    .map(p -> new CampaignProduct(p.productId(), p.position(), p.discount()))
+                    .toList());
             if (input.id() == null) {
                 campaign.addCollection(collection);
             }

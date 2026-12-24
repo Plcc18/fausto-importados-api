@@ -63,7 +63,7 @@ class CampaignUpgradeMigrationTest {
 
         flyway(null).migrate();
 
-        assertThat(appliedVersions()).containsSubsequence("9", "10", "11");
+        assertThat(appliedVersions()).containsSubsequence("9", "10", "11", "12");
         Map<String, List<Map<String, Object>>> after = everyRow();
         // as tabelas novas nascem vazias; as que já existiam continuam iguais, linha por linha e coluna por coluna
         before.forEach((table, rows) -> assertThat(after.get(table)).as(table).isEqualTo(rows));

@@ -66,3 +66,4 @@ Camadas em `com.example.fausto_importados_api`: `controller` → `services` → 
 ## Campanhas sazonais
 - Tasks em `c:\projects\typescript\fausto-importados-web\docs\campanhas-sazonais-tasks.md` (as marcadas com `API` são deste repositório). Faça uma por vez e marque `[x]` só quando atender ao "Pronto quando".
 - Ativar, encerrar ou editar uma campanha nunca altera `price` ou `originalPrice` dos produtos.
+- O preço promocional é calculado na hora por `CampaignPricing`, a única regra, usada na resposta pública e na criação do pedido. O pedido lê a campanha no ar direto do banco (não do cache) e recusa com `409 price_changed` quando o `expectedTotal` enviado difere do calculado.

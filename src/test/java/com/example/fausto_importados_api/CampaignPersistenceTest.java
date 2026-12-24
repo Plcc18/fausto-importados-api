@@ -22,6 +22,11 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import com.example.fausto_importados_api.model.CampaignProduct;
+import com.example.fausto_importados_api.model.Discount;
+import com.example.fausto_importados_api.model.enums.DiscountType;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -149,6 +154,53 @@ class CampaignPersistenceTest {
         assertThat(positions(read, "mais-vendidos")).containsExactly(0, 1);
         assertThat(productIds(read, "presentes")).containsExactly(b);
         assertThat(read.getVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void discountsAreStoredChangedAndRemoved() {
+        UUID a = product();
+        UUID b = product();
+        Discount twenty = new Discount(DiscountType.PERCENT, new BigDecimal("20"));
+        Discount tenReais = new Discount(DiscountType.FIXED, new BigDecimal("10.50"));
+        Campaign campaign = complete();
+        var offers = collection("ofertas", 0);
+        offers.setDiscount(twenty);
+        offers.replaceEntries(List.of(new CampaignProduct(a, 0, tenReais), new CampaignProduct(b, 1)));
+        campaign.addCollection(offers);
+        UUID id = save(campaign);
+
+        var read = bySlug(campaigns.findDetailById(id).orElseThrow(), "ofertas");
+        assertThat(read.getDiscount()).isEqualTo(twenty);
+        assertThat(read.getProducts()).containsExactly(
+                new CampaignProduct(a, 0, tenReais), new CampaignProduct(b, 1, null));
+
+        // sem desconto -> com desconto e o contrário, no mesmo lugar da lista: a chave primária não pode repetir
+        edit(id, editing -> {
+            bySlug(editing, "ofertas").setDiscount(null);
+            bySlug(editing, "ofertas").replaceEntries(
+                    List.of(new CampaignProduct(a, 0), new CampaignProduct(b, 1, twenty)));
+        });
+
+        read = bySlug(campaigns.findDetailById(id).orElseThrow(), "ofertas");
+        assertThat(read.getDiscount()).isNull();
+        assertThat(read.getProducts()).containsExactly(
+                new CampaignProduct(a, 0, null), new CampaignProduct(b, 1, twenty));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PERCENT, 0", "PERCENT, 91", "PERCENT, 10.5", "FIXED, 0", "FIXED, -1", "OUTRO, 10", "PERCENT,", ", 10"})
+    void theDatabaseRefusesAnInvalidDiscount(String type, BigDecimal value) {
+        UUID a = product();
+        Campaign campaign = complete();
+        campaign.addCollection(collection("ofertas", 0, a));
+        UUID id = save(campaign);
+
+        assertThatThrownBy(() -> jdbc.update("""
+                update campaign_collections set discount_type = ?, discount_value = ? where campaign_id = ?""",
+                type, value, id)).hasMessageContaining("chk_campaign_collections_discount");
+        assertThatThrownBy(() -> jdbc.update("""
+                update campaign_collection_products set discount_type = ?, discount_value = ? where product_id = ?""",
+                type, value, a)).hasMessageContaining("chk_campaign_collection_products_discount");
     }
 
     @Test
