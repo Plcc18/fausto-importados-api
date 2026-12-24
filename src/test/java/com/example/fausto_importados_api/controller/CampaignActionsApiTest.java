@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -42,7 +43,7 @@ class CampaignActionsApiTest extends CampaignApiTestSupport {
             SCHEDULED | DISABLE      | DISABLED
             SCHEDULED | REACTIVATE   | -
             SCHEDULED | ARCHIVE      | -
-            SCHEDULED | DELETE       | -
+            SCHEDULED | DELETE       | GONE
             ACTIVE    | EDIT         | PUBLISHED ACTIVE
             ACTIVE    | PUBLISH      | -
             ACTIVE    | ACTIVATE_NOW | -
@@ -56,21 +57,21 @@ class CampaignActionsApiTest extends CampaignApiTestSupport {
             EXPIRED   | DISABLE      | -
             EXPIRED   | REACTIVATE   | -
             EXPIRED   | ARCHIVE      | ARCHIVED
-            EXPIRED   | DELETE       | -
+            EXPIRED   | DELETE       | GONE
             DISABLED  | EDIT         | DISABLED
             DISABLED  | PUBLISH      | -
             DISABLED  | ACTIVATE_NOW | -
             DISABLED  | DISABLE      | -
             DISABLED  | REACTIVATE   | PUBLISHED SCHEDULED
             DISABLED  | ARCHIVE      | ARCHIVED
-            DISABLED  | DELETE       | -
+            DISABLED  | DELETE       | GONE
             ARCHIVED  | EDIT         | -
             ARCHIVED  | PUBLISH      | -
             ARCHIVED  | ACTIVATE_NOW | -
             ARCHIVED  | DISABLE      | -
             ARCHIVED  | REACTIVATE   | -
             ARCHIVED  | ARCHIVE      | -
-            ARCHIVED  | DELETE       | -
+            ARCHIVED  | DELETE       | GONE
             """)
     void everyTransition(Situation situation, Operation operation, String outcome) throws Exception {
         String id = in(situation);
@@ -251,7 +252,7 @@ class CampaignActionsApiTest extends CampaignApiTestSupport {
 
     @ParameterizedTest
     @CsvSource({"PUBLISH, DRAFT", "ACTIVATE_NOW, SCHEDULED", "DISABLE, ACTIVE", "REACTIVATE, DISABLED",
-            "ARCHIVE, EXPIRED", "DELETE, DRAFT"})
+            "ARCHIVE, EXPIRED", "DELETE, DRAFT", "DELETE, ARCHIVED"})
     void everyActionChecksTheVersion(Operation operation, Situation situation) throws Exception {
         String id = in(situation);
         JsonNode before = detail(id);
@@ -277,7 +278,7 @@ class CampaignActionsApiTest extends CampaignApiTestSupport {
 
     @ParameterizedTest
     @CsvSource({"PUBLISH, DRAFT", "ACTIVATE_NOW, DRAFT", "REACTIVATE, DISABLED", "ARCHIVE, DISABLED",
-            "DELETE, DRAFT"})
+            "DELETE, DRAFT", "DELETE, SCHEDULED", "DELETE, EXPIRED", "DELETE, DISABLED", "DELETE, ARCHIVED"})
     void goingLiveArchivingAndDeletingNeedTheSecondFactor(Operation operation, Situation situation) throws Exception {
         String id = in(situation);
         JsonNode before = detail(id);
@@ -396,6 +397,51 @@ class CampaignActionsApiTest extends CampaignApiTestSupport {
         assertThat(perform(Operation.DELETE, id, 0).status()).isEqualTo(204);
 
         assertThat(campaigns.count()).isZero();
+    }
+
+    @Test
+    void deletingAnArchivedCampaignTakesItsCollections() throws Exception {
+        Campaign archived = CampaignFixtures.complete();
+        archived.setStatus(CampaignStatus.ARCHIVED);
+        archived.addCollection(collection("ofertas", 0, UUID.randomUUID()));
+        String id = campaigns.save(archived).getId().toString();
+
+        assertThat(perform(Operation.DELETE, id, 0).status()).isEqualTo(204);
+
+        assertThat(campaigns.count()).isZero();
+    }
+
+    @Test
+    void deletingAScheduledCampaignTakesItOffTheStoreAtOnce() throws Exception {
+        String id = in(Situation.SCHEDULED);
+        Res before = call("GET", "/api/campaigns/active", null, null, Map.of());
+        assertThat(Instant.parse(before.body().path("nextChangeAt").asText())).isEqualTo(days(1));
+
+        assertThat(perform(Operation.DELETE, id, 0).status()).isEqualTo(204);
+
+        // a resposta da loja é guardada por até 1 minuto: a exclusão a descarta
+        Res after = call("GET", "/api/campaigns/active", null, null, Map.of());
+        assertThat(after.body().path("nextChangeAt").isNull()).isTrue();
+        assertThat(after.body().path("campaign").isNull()).isTrue();
+        assertThat(get(BASE + "/" + id).status()).isEqualTo(404);
+        // o histórico fica na auditoria
+        assertThat(auditedActions(id)).containsExactly("CAMPAIGN_DELETED");
+    }
+
+    @Test
+    void aCampaignOnAirCannotBeDeletedAndStaysOnAir() throws Exception {
+        String id = in(Situation.ACTIVE);
+
+        Res res = perform(Operation.DELETE, id, 0);
+
+        assertThat(res.status()).isEqualTo(409);
+        assertThat(res.code()).isEqualTo("invalid_transition");
+        assertThat(res.body().path("message").asText()).isEqualTo("Não é possível excluir uma campanha no ar.");
+        assertThat(call("GET", "/api/campaigns/active", null, null, Map.of()).body().path("campaign").path("id").asText())
+                .isEqualTo(id);
+        // desativada, aí sim
+        assertThat(perform(Operation.DISABLE, id, 0).status()).isEqualTo(200);
+        assertThat(perform(Operation.DELETE, id, version(id)).status()).isEqualTo(204);
     }
 
     // ───────────────────────────── helpers ─────────────────────────────

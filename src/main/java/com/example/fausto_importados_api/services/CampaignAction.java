@@ -19,7 +19,9 @@ public enum CampaignAction {
     DISABLE("desativar", State.SCHEDULED, State.ACTIVE),
     REACTIVATE("reativar", State.DISABLED),
     ARCHIVE("arquivar", State.DRAFT, State.EXPIRED, State.DISABLED),
-    DELETE("excluir", State.DRAFT); // o que já foi ao ar é arquivado, para não perder o histórico
+    // só a que está no ar não sai direto: desativar é o botão de emergência e continua sendo o primeiro passo.
+    // O histórico não se perde: ele fica na auditoria, que sobrevive à exclusão.
+    DELETE("excluir", State.DRAFT, State.SCHEDULED, State.EXPIRED, State.DISABLED, State.ARCHIVED);
 
     /** O status gravado, com as publicadas separadas pela fase. */
     private enum State {

@@ -193,7 +193,7 @@ public class CampaignService {
                 (campaign, now) -> campaign.setStatus(CampaignStatus.ARCHIVED));
     }
 
-    /** Só rascunhos. Apaga as coleções junto; os produtos não são tocados. */
+    /** Qualquer uma que não esteja no ar. Apaga as coleções junto; os produtos não são tocados. */
     public void delete(UUID id, Long version) {
         transactions.execute(() -> {
             Campaign campaign = lock(id, version);
