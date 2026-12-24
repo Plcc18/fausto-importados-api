@@ -3,6 +3,7 @@ package com.example.fausto_importados_api.audit;
 import com.example.fausto_importados_api.model.Campaign;
 import com.example.fausto_importados_api.model.CampaignCollection;
 import com.example.fausto_importados_api.model.CampaignProduct;
+import com.example.fausto_importados_api.model.Discount;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
@@ -12,7 +13,9 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * "Antes e depois" de campanhas para a auditoria. Cada campo é identificado pelo caminho no JSON do contrato (ex.:
@@ -34,7 +37,8 @@ public class CampaignAuditDiff {
         }
     }
 
-    public record CollectionSnapshot(String title, String slug, int position, List<UUID> products) {
+    public record CollectionSnapshot(String title, String slug, int position, Discount discount,
+                                     List<UUID> products, Map<UUID, Discount> discounts) {
     }
 
     private final ObjectMapper json;
@@ -61,11 +65,14 @@ public class CampaignAuditDiff {
         campaign.getCollections().stream()
                 .sorted(Comparator.comparingInt(CampaignCollection::getPosition))
                 .forEach(c -> collections.put(c.getId(), new CollectionSnapshot(
-                        c.getTitle(), c.getSlug(), c.getPosition(),
+                        c.getTitle(), c.getSlug(), c.getPosition(), c.getDiscount(),
                         c.getProducts().stream()
                                 .sorted(Comparator.comparingInt(CampaignProduct::position))
                                 .map(CampaignProduct::productId)
-                                .toList())));
+                                .toList(),
+                        c.getProducts().stream()
+                                .filter(p -> p.discount() != null)
+                                .collect(Collectors.toMap(CampaignProduct::productId, CampaignProduct::discount)))));
         return new Snapshot(fields, collections);
     }
 
@@ -143,6 +150,13 @@ public class CampaignAuditDiff {
         summary.put("slug", collection.slug());
         summary.put("title", collection.title());
         summary.put("products", collection.products().size());
+        if (collection.discount() != null) {
+            summary.put("discount", plain(collection.discount()));
+        }
+        if (!collection.discounts().isEmpty()) {
+            summary.put("productDiscounts", discountChanges(
+                    collection.products(), Map.of(), collection.discounts()));
+        }
         return summary;
     }
 
@@ -165,6 +179,10 @@ public class CampaignAuditDiff {
         if (!without(before.products(), removed).equals(without(after.products(), added))) {
             description.put("productsReordered", true);
         }
+        Map<String, Object> discounts = discountChanges(after.products(), before.discounts(), after.discounts());
+        if (!discounts.isEmpty()) {
+            description.put("productDiscounts", discounts);
+        }
         return description;
     }
 
@@ -173,7 +191,40 @@ public class CampaignAuditDiff {
         fields.put("title", collection.title());
         fields.put("slug", collection.slug());
         fields.put("position", collection.position());
+        fields.put("discount", plain(collection.discount()));
         return fields;
+    }
+
+    private static Map<String, Object> plain(Discount discount) {
+        if (discount == null) {
+            return null;
+        }
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("type", discount.type().name());
+        fields.put("value", discount.value());
+        return fields;
+    }
+
+    /** O desconto próprio dos produtos que estão (ou ficaram) na coleção; vazio se nenhum mudou. */
+    private static Map<String, Object> discountChanges(
+            List<UUID> products, Map<UUID, Discount> before, Map<UUID, Discount> after
+    ) {
+        List<UUID> changed = products.stream()
+                .filter(id -> !Objects.equals(before.get(id), after.get(id)))
+                .toList();
+        if (changed.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("count", changed.size());
+        result.put("items", changed.stream().limit(MAX_LISTED_PRODUCTS).map(id -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", id.toString());
+            item.put("from", plain(before.get(id)));
+            item.put("to", plain(after.get(id)));
+            return item;
+        }).toList());
+        return result;
     }
 
     private static List<UUID> without(List<UUID> items, List<UUID> excluded) {

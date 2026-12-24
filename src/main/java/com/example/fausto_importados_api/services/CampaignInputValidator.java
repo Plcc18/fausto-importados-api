@@ -47,7 +47,6 @@ public class CampaignInputValidator {
      * @throws com.example.fausto_importados_api.exception.FieldValidationException com todos os campos recusados
      */
     public CampaignInput validate(CampaignInput input, Set<UUID> ownCollections) {
-        collectionValidator.rejectDiscounts(input.collections());
         FieldChecks checks = new FieldChecks();
 
         String name = checks.optionalText("name", input.name(), MAX_NAME);

@@ -315,6 +315,13 @@ que você entra, que `GET /api/product` lista os produtos e que `audit_log` tem 
 Durante a troca de versão, a instância antiga pode falhar ao renovar sessões por alguns segundos (a regra de um
 refresh token vivo por sessão já vale no banco). O front tenta de novo ou pede login.
 
+### Antes de implantar a versão com as campanhas (V10 a V12)
+
+As três migrations só acrescentam tabelas e colunas opcionais; nada muda em produtos, pedidos ou contas, e a versão
+anterior da API continua funcionando com o banco migrado. Publique a API antes do site e **não crie descontos** até o site
+novo estar no ar. O passo a passo, com a volta atrás, está em `docs/campanhas-publicacao.md` do repositório
+`fausto-importados-web`.
+
 ### Ajustes
 
 | Variável | Padrão no código | Para quê |

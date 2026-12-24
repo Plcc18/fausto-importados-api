@@ -27,6 +27,7 @@ Desenvolvida com foco em simplicidade, escalabilidade e pronta para integração
 | **Produtos**     | CRUD completo + upload de imagens |
 | **Pedidos**      | Criação e consulta de pedidos     |
 | **Pagamentos**   | Registro e controle de transações |
+| **Campanhas**    | Tema, conteúdo, coleções e preço promocional por período |
 
 > Apenas usuários **ADMIN** acessam a área administrativa (2FA obrigatório). Existe também a role `USER`
 > (sem acesso administrativo); não há cadastro público. Clientes compram sem login (WhatsApp/frontend).
@@ -250,6 +251,22 @@ Antes de implantar, veja [docs/OPERATIONS.md](docs/OPERATIONS.md), seção 12.
 | Método | Endpoint        | Descrição          | Acesso |
 | ------ | --------------- | ------------------ | ------ |
 | POST   | `/api/payments` | Registra pagamento | ADMIN  |
+
+---
+
+### Campanhas sazonais
+
+| Método | Endpoint | Descrição | Acesso |
+| ------ | -------- | --------- | ------ |
+| GET | `/api/campaigns/active` | Campanha no ar, com os preços promocionais | Público |
+| * | `/api/admin/campaigns/**` | Criar, editar, publicar, desativar, duplicar, arquivar, excluir, prévia e histórico | ADMIN |
+
+O preço promocional é calculado na hora, sem alterar o cadastro do produto. `POST /api/orders` ignora os preços enviados,
+usa a campanha no ar e aceita `expectedTotal`: se for diferente do total calculado, responde `409 price_changed` e não
+grava o pedido.
+
+Formato completo, guia do painel, entrega e roteiro de publicação ficam em `docs/campanhas-*.md` no repositório
+`fausto-importados-web`.
 
 ---
 

@@ -3,6 +3,7 @@ package com.example.fausto_importados_api.services;
 import com.example.fausto_importados_api.concurrency.ApiProblemException;
 import com.example.fausto_importados_api.dto.campaign.ActiveCampaignResponse;
 import com.example.fausto_importados_api.dto.campaign.PublicCampaign;
+import com.example.fausto_importados_api.dto.campaign.PublicPrice;
 import com.example.fausto_importados_api.model.Campaign;
 import com.example.fausto_importados_api.repository.CampaignRepository;
 import org.springframework.http.HttpStatus;
@@ -10,8 +11,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -56,8 +60,12 @@ public class PublicCampaignService {
     }
 
     private PublicCampaign publicView(Campaign campaign) {
+        Map<UUID, BigDecimal> basePrices = catalog.activePrices(campaign);
+        List<PublicPrice> prices = CampaignPricing.promotionalPrices(campaign, basePrices).entrySet().stream()
+                .map(entry -> new PublicPrice(entry.getKey(), entry.getValue()))
+                .toList();
         return new PublicCampaign(campaign.getId(), campaign.getType(), campaign.getStartsAt(), campaign.getEndsAt(),
                 campaign.getUpdatedAt(), campaign.getTheme(), campaign.getContent(),
-                catalog.publicCollections(campaign));
+                CampaignCatalog.publicCollections(campaign, basePrices.keySet()), prices);
     }
 }

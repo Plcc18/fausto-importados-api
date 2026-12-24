@@ -34,9 +34,10 @@ public class CampaignMapper {
                 .sorted(Comparator.comparingInt(CampaignCollection::getPosition))
                 .map(collection -> new CampaignDetail.CollectionDetail(
                         collection.getId(), collection.getTitle(), collection.getSlug(), collection.getPosition(),
+                        collection.getDiscount(),
                         collection.getProducts().stream()
                                 .sorted(Comparator.comparingInt(CampaignProduct::position))
-                                .map(p -> new CampaignDetail.ProductEntry(p.productId(), p.position(), null))
+                                .map(p -> new CampaignDetail.ProductEntry(p.productId(), p.position(), p.discount()))
                                 .toList()))
                 .toList();
     }

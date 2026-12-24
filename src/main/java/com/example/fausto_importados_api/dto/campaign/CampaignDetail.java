@@ -1,5 +1,6 @@
 package com.example.fausto_importados_api.dto.campaign;
 
+import com.example.fausto_importados_api.model.Discount;
 import com.example.fausto_importados_api.model.campaign.CampaignContent;
 import com.example.fausto_importados_api.model.campaign.CampaignTheme;
 import com.example.fausto_importados_api.model.enums.CampaignPhase;
@@ -32,10 +33,11 @@ public record CampaignDetail(
         Instant publishedAt
 ) {
 
-    public record CollectionDetail(UUID id, String title, String slug, int position, List<ProductEntry> products) {
+    public record CollectionDetail(UUID id, String title, String slug, int position, Discount discount,
+                                   List<ProductEntry> products) {
     }
 
-    /** @param discount reservado para a segunda etapa: sempre nulo */
-    public record ProductEntry(UUID productId, int position, Object discount) {
+    /** @param discount o próprio do produto; nulo = vale o da coleção, se houver */
+    public record ProductEntry(UUID productId, int position, Discount discount) {
     }
 }

@@ -39,7 +39,11 @@ public class CampaignCollection {
     @Column(nullable = false)
     private int position;
 
-    /** Em ordem de {@code position} quando lidos do banco. Troque a lista com {@link #replaceProducts}. */
+    /** Vale para os produtos sem desconto próprio; nulo = nenhum. */
+    @Embedded
+    private Discount discount;
+
+    /** Em ordem de {@code position} quando lidos do banco. Troque a lista com {@link #replaceEntries}. */
     @Setter(AccessLevel.NONE)
     @ElementCollection
     @CollectionTable(name = "campaign_collection_products", joinColumns = @JoinColumn(name = "collection_id"))
@@ -51,12 +55,18 @@ public class CampaignCollection {
      * @param productIds na ordem de exibição, sem repetições; as posições são numeradas de 0 em diante
      */
     public void replaceProducts(List<UUID> productIds) {
-        if (productIds.stream().distinct().count() != productIds.size()) {
+        replaceEntries(productIds.stream().map(id -> new CampaignProduct(id, 0)).toList());
+    }
+
+    /** Como {@link #replaceProducts}, com o desconto de cada produto; vale a ordem da lista, não a {@code position}. */
+    public void replaceEntries(List<CampaignProduct> entries) {
+        if (entries.stream().map(CampaignProduct::productId).distinct().count() != entries.size()) {
             throw new IllegalArgumentException("A collection cannot list the same product twice");
         }
         products.clear();
-        for (int index = 0; index < productIds.size(); index++) {
-            products.add(new CampaignProduct(productIds.get(index), index));
+        for (int index = 0; index < entries.size(); index++) {
+            CampaignProduct entry = entries.get(index);
+            products.add(new CampaignProduct(entry.productId(), index, entry.discount()));
         }
     }
 
@@ -66,9 +76,9 @@ public class CampaignCollection {
         copy.title = title;
         copy.slug = slug;
         copy.position = position;
-        copy.replaceProducts(products.stream()
+        copy.discount = discount;
+        copy.replaceEntries(products.stream()
                 .sorted(Comparator.comparingInt(CampaignProduct::position))
-                .map(CampaignProduct::productId)
                 .toList());
         return copy;
     }

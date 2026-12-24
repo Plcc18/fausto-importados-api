@@ -35,7 +35,7 @@ class CampaignPricesApiTest extends CampaignApiTestSupport {
         Map<UUID, Prices> before = prices(onSale, regular);
         Map<String, String> reauth = Map.of("X-Reauth", requireSecondFactor());
 
-        // Rascunho com os dois produtos numa coleção (o desconto da segunda etapa fica vazio)
+        // Rascunho com os dois produtos numa coleção, sem desconto
         Map<String, Object> body = complete("Black Friday");
         body.put("startsAt", days(1).toString());
         body.put("endsAt", days(10).toString());
