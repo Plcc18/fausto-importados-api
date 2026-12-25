@@ -1,5 +1,6 @@
 package com.example.fausto_importados_api.services;
 
+import com.example.fausto_importados_api.concurrency.ApiProblemException;
 import com.example.fausto_importados_api.concurrency.Transactions;
 import com.example.fausto_importados_api.dto.CreateOrderDTO;
 import com.example.fausto_importados_api.dto.SalesStatsDTO;
@@ -14,6 +15,7 @@ import com.example.fausto_importados_api.services.exception.InvalidOrderExceptio
 import com.example.fausto_importados_api.services.exception.InvalidOrderStatusException;
 import com.example.fausto_importados_api.services.exception.OrderNotFoundException;
 import org.hibernate.Hibernate;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -34,22 +36,28 @@ public class OrderService {
     private final ProductService productService;
     private final OrderMapper orderMapper;
     private final Transactions transactions;
+    private final ActiveCampaignService activeCampaigns;
 
     public OrderService(
             OrderRepository orderRepository,
             ProductService productService,
             OrderMapper orderMapper,
-            Transactions transactions
+            Transactions transactions,
+            ActiveCampaignService activeCampaigns
     ) {
         this.orderRepository = orderRepository;
         this.productService = productService;
         this.orderMapper = orderMapper;
         this.transactions = transactions;
+        this.activeCampaigns = activeCampaigns;
     }
 
     /**
      * Cria um pedido PENDING. Nomes, preços e total vêm do cadastro dos produtos, nunca do cliente; do pedido
-     * recebido valem o produto, a quantidade e os dados de contato.
+     * recebido valem o produto, a quantidade e os dados de contato. O desconto é o da campanha no ar neste instante,
+     * lida do banco (e não do cache da loja).
+     *
+     * @throws ApiProblemException 409 {@code price_changed} se o total que o cliente viu não é o calculado agora
      */
     public Order createOrder(CreateOrderDTO dto) {
         return transactions.run(() -> {
@@ -59,7 +67,15 @@ public class OrderService {
             if (products.size() != ids.size()) {
                 throw new InvalidOrderException("Um dos produtos do pedido não está mais disponível.");
             }
-            return orderRepository.saveAndFlush(orderMapper.toEntity(dto, products));
+            Map<UUID, BigDecimal> basePrices = products.values().stream()
+                    .collect(Collectors.toMap(Product::getId, Product::getPrice));
+            Order order = orderMapper.toEntity(dto, products,
+                    CampaignPricing.promotionalPrices(activeCampaigns.resolve().campaign(), basePrices));
+            if (dto.expectedTotal() != null && dto.expectedTotal().compareTo(order.getTotal()) != 0) {
+                throw new ApiProblemException(HttpStatus.CONFLICT, "price_changed",
+                        "O preço de um dos produtos mudou. Confira o carrinho e envie de novo.");
+            }
+            return orderRepository.saveAndFlush(order);
         });
     }
 

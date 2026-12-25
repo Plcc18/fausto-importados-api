@@ -17,8 +17,12 @@ import java.util.UUID;
 @Component
 public class OrderMapper {
 
-    /** @param products produtos ativos referenciados pelo pedido: deles vêm nomes, preços e o total */
-    public Order toEntity(CreateOrderDTO dto, Map<UUID, Product> products) {
+    /**
+     * @param products    produtos ativos referenciados pelo pedido: deles vêm nomes, preços e o total
+     * @param promotional preço dos produtos com desconto da campanha no ar; os demais usam o preço cadastrado
+     */
+    public Order toEntity(CreateOrderDTO dto, Map<UUID, Product> products,
+                          Map<UUID, BigDecimal> promotional) {
         Order order = new Order();
         order.setCustomerName(dto.customerName());
         order.setCustomerWhatsapp(dto.customerWhatsapp());
@@ -26,7 +30,8 @@ public class OrderMapper {
         order.setStatus(OrderStatus.PENDING);
 
         dto.items().stream()
-                .map(itemDTO -> toItemEntity(itemDTO, products.get(itemDTO.productId()), order))
+                .map(itemDTO -> toItemEntity(itemDTO, products.get(itemDTO.productId()),
+                        promotional.get(itemDTO.productId()), order))
                 .forEach(order.getItems()::add);
 
         order.setTotal(order.getItems().stream()
@@ -36,7 +41,8 @@ public class OrderMapper {
     }
 
     // Retrato do produto no momento da venda: o relatório não muda se o produto for editado depois
-    private OrderItem toItemEntity(CreateOrderDTO.ItemDTO itemDTO, Product product, Order order) {
+    private OrderItem toItemEntity(CreateOrderDTO.ItemDTO itemDTO, Product product, BigDecimal promotional,
+                                   Order order) {
         OrderItem item = new OrderItem();
         item.setOrder(order);
         item.setProductId(product.getId());
@@ -44,10 +50,10 @@ public class OrderMapper {
         item.setProductSize(product.getSize());
         item.setProductCategory(product.getCategory().name().toUpperCase(Locale.ROOT));
         item.setProductFamily(product.getOlfactiveFamily().toUpperCase(Locale.ROOT));
-        item.setOnSale(product.getOriginalPrice() != null
+        item.setOnSale(promotional != null || product.getOriginalPrice() != null
                 && product.getOriginalPrice().compareTo(product.getPrice()) > 0);
         item.setQuantity(itemDTO.quantity());
-        item.setUnitPrice(product.getPrice());
+        item.setUnitPrice(promotional != null ? promotional : product.getPrice());
         return item;
     }
 

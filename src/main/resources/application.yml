@@ -7,6 +7,12 @@ spring:
   config:
     import: "optional:file:.env[.properties]"
 
+  # Upload de imagens. Vale para produtos e campanhas (o limite do Spring é um só). Sem isto o padrão seria 1 MB
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB # o arquivo mais os outros campos do formulário
+
   # PostgreSQL
   datasource:
     url: "${DB_URL}"
@@ -33,6 +39,9 @@ spring:
 
 server:
   port: "${PORT:8080}"
+  tomcat:
+    # Até aqui o Tomcat lê o que sobrou de um envio recusado, para o 413 chegar ao navegador em vez de a conexão cair
+    max-swallow-size: 20MB
 
 # Logs: DEBUG do Spring Security só no profile dev (application-dev.yml)
 logging:
@@ -74,6 +83,7 @@ security:
     public-write: "${RATE_LIMIT_PUBLIC_WRITE:3/1h}"
     api-user: "${RATE_LIMIT_API_USER:100/1m}"
     api-anon: "${RATE_LIMIT_API_ANON:60/1m}"
+    public-read: "${RATE_LIMIT_PUBLIC_READ:120/1m}"
 
 # Concorrência. Ligue os dois "require" só depois que o front enviar o cabeçalho Idempotency-Key e o campo version.
 app:

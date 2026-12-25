@@ -52,13 +52,18 @@ Camadas em `com.example.fausto_importados_api`: `controller` → `services` → 
 ### Domínio
 - Produtos têm exclusão lógica (`active`); identidade única por nome, marca e tamanho entre os ativos. `stockQuantity` e `version` só são devolvidos a administradores.
 - Pedidos são criados sem login, com nomes, preços e total calculados no servidor. O estoque só baixa quando o admin conclui o pedido.
-- Upload (`/api/upload`) vai para o Cloudinary. Não há configuração de multipart no projeto, então vale o padrão do Spring (1 MB por arquivo).
+- Upload (`/api/upload`) vai para o Cloudinary, com limite de 5 MB por arquivo (`spring.servlet.multipart`, um só para tudo). Produtos usam o campo `image`; campanhas usam `?folder=campaigns` e o campo `file`, com o tipo conferido pelo conteúdo (JPEG, PNG ou WebP; SVG recusado).
 
 ## Documentação existente
 
 - `docs/OPERATIONS.md`: variáveis, administradores, 2FA, auditoria, backup e cuidados de implantação.
 - `README.md`: autenticação, rate limiting, administradores e concorrência estão detalhados ali. As seções de estrutura do banco, produtos, pedidos, pagamentos, Swagger, curl e estrutura de pastas estão desatualizadas; confira no código.
 
+## Correções futuras
+- Regra para qualquer pessoa ou agente: bug que pode esperar a publicação em produção (achado em revisão, teste ou uso) não é corrigido na hora nem misturado à task em andamento. Registre em `docs/correcoes-futuras.md`, no repositório onde está o código com problema.
+- Não esperam: segurança, perda de dados (inclusive migration que possa falhar em produção), preço, estoque ou pedido errados, quebra do que já funciona ou do contrato com o front, e o que impede o "Pronto quando" ou faz teste ou build falharem. Critérios e modelo no próprio arquivo.
+
 ## Campanhas sazonais
 - Tasks em `c:\projects\typescript\fausto-importados-web\docs\campanhas-sazonais-tasks.md` (as marcadas com `API` são deste repositório). Faça uma por vez e marque `[x]` só quando atender ao "Pronto quando".
 - Ativar, encerrar ou editar uma campanha nunca altera `price` ou `originalPrice` dos produtos.
+- O preço promocional é calculado na hora por `CampaignPricing`, a única regra, usada na resposta pública e na criação do pedido. O pedido lê a campanha no ar direto do banco (não do cache) e recusa com `409 price_changed` quando o `expectedTotal` enviado difere do calculado.
