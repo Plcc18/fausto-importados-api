@@ -70,6 +70,11 @@ public class Product {
     @Column(nullable = false)
     private Boolean featured = false;
 
+    /** Body splash, e não perfume. O gênero continua em {@link #category}. */
+    @NotNull
+    @Column(name = "body_splash", nullable = false)
+    private Boolean bodySplash = false;
+
     @NotNull(message = "In stock is mandatory")
     @Column(name = "in_stock", nullable = false)
     private Boolean inStock;

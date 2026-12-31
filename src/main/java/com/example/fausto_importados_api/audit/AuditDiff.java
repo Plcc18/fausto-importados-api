@@ -27,6 +27,7 @@ public final class AuditDiff {
         snapshot.put("originalPrice", p.getOriginalPrice() == null ? null : p.getOriginalPrice().toPlainString());
         snapshot.put("image", p.getImage());
         snapshot.put("featured", p.getFeatured());
+        snapshot.put("bodySplash", p.getBodySplash());
         snapshot.put("inStock", p.getInStock());
         snapshot.put("stockQuantity", p.getStockQuantity());
         return snapshot;

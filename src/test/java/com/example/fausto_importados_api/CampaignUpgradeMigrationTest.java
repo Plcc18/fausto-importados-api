@@ -65,6 +65,8 @@ class CampaignUpgradeMigrationTest {
 
         assertThat(appliedVersions()).containsSubsequence("9", "10", "11", "12");
         Map<String, List<Map<String, Object>>> after = everyRow();
+        // a única coluna nova numa tabela que já existia (V14): nenhum produto vira body splash sozinho
+        before.get("products").forEach(row -> row.put("body_splash", false));
         // as tabelas novas nascem vazias; as que já existiam continuam iguais, linha por linha e coluna por coluna
         before.forEach((table, rows) -> assertThat(after.get(table)).as(table).isEqualTo(rows));
         assertThat(after.keySet()).contains("campaigns", "campaign_collections", "campaign_collection_products");

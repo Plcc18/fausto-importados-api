@@ -2,10 +2,13 @@ package com.example.fausto_importados_api;
 
 import com.example.fausto_importados_api.dto.launch.LaunchDetail;
 import com.example.fausto_importados_api.dto.launch.LaunchInput;
+import com.example.fausto_importados_api.dto.priceranges.PriceRangesDetail;
+import com.example.fausto_importados_api.dto.priceranges.PublicPriceRanges.Range;
 import com.example.fausto_importados_api.model.Product;
 import com.example.fausto_importados_api.model.enums.Category;
 import com.example.fausto_importados_api.repository.ProductRepository;
 import com.example.fausto_importados_api.services.LaunchService;
+import com.example.fausto_importados_api.services.PriceRangesService;
 import com.example.fausto_importados_api.support.TestPostgres;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -21,7 +24,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Novidades sobre o schema do Flyway num PostgreSQL de verdade: as constraints conferem cada passo da reordenação. */
+/** Novidades e faixas de preço sobre o schema do Flyway num PostgreSQL de verdade: as constraints conferem cada passo. */
 @SpringBootTest
 @ActiveProfiles("test")
 class ProductLaunchPersistenceTest {
@@ -38,6 +41,7 @@ class ProductLaunchPersistenceTest {
 
     @Autowired LaunchService launches;
     @Autowired ProductRepository products;
+    @Autowired PriceRangesService ranges;
 
     @Test
     void reordersShrinksGrowsAndDeletes() {
@@ -55,6 +59,22 @@ class ProductLaunchPersistenceTest {
             launches.delete(launch.id(), launch.version());
             products.deleteAllById(List.of(a, b, c));
         }
+    }
+
+    @Test
+    void priceRangesStartWithTheStoreValues_andAcceptOpenEnds() {
+        PriceRangesDetail seeded = ranges.detail();
+        assertThat(seeded.gift().min()).isEqualByComparingTo("20");
+        assertThat(seeded.gift().max()).isEqualByComparingTo("100");
+        assertThat(seeded.luxury().min()).isEqualByComparingTo("200");
+        assertThat(seeded.luxury().max()).isNull();
+
+        PriceRangesDetail edited = ranges.update(new PriceRangesDetail(
+                new Range(null, new BigDecimal("79.9")), new Range(new BigDecimal("350"), new BigDecimal("999.99")), seeded.version()));
+        assertThat(ranges.published().gift().min()).isNull();
+        assertThat(ranges.published().luxury().max()).isEqualByComparingTo("999.99");
+
+        assertThat(ranges.update(new PriceRangesDetail(seeded.gift(), seeded.luxury(), edited.version())).luxury().max()).isNull();
     }
 
     private List<UUID> stored(UUID id) {

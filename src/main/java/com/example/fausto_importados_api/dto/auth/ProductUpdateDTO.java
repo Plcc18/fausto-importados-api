@@ -27,6 +27,7 @@ public class ProductUpdateDTO {
     private BigDecimal originalPrice;
     private String image;
     private Boolean featured;
+    private Boolean bodySplash;
     private Boolean inStock;
     private Boolean active;
     @Min(value = 0, message = "Stock quantity cannot be negative")
