@@ -45,6 +45,11 @@ public enum AuditAction {
     CAMPAIGN_DELETED,
     CAMPAIGN_IMAGE_UPLOADED,
 
+    // ── novidades ──
+    LAUNCH_CREATED,
+    LAUNCH_UPDATED,
+    LAUNCH_DELETED,
+
     // ── pedidos ──
     ORDER_COMPLETED,
     ORDER_CANCELLED,
