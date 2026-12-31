@@ -30,6 +30,7 @@ public class ProductMapper {
         product.setOriginalPrice(dto.originalPrice());
         product.setImage(dto.image());
         product.setFeatured(dto.featured() != null ? dto.featured() : false);
+        if (dto.bodySplash() != null) product.setBodySplash(dto.bodySplash());
         product.setInStock(dto.inStock());
         product.setStockQuantity(dto.stockQuantity());
     }
@@ -45,6 +46,7 @@ public class ProductMapper {
         if (dto.getOriginalPrice() != null) product.setOriginalPrice(dto.getOriginalPrice());
         if (dto.getImage() != null) product.setImage(dto.getImage());
         if (dto.getFeatured() != null) product.setFeatured(dto.getFeatured());
+        if (dto.getBodySplash() != null) product.setBodySplash(dto.getBodySplash());
         if (dto.getInStock() != null) product.setInStock(dto.getInStock());
         if (dto.getActive() != null) product.setActive(dto.getActive());
         if (dto.getStockQuantity() != null) product.setStockQuantity(dto.getStockQuantity());
