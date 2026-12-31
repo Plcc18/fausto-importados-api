@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Rate limiting das rotas, depois do filtro JWT (precisa saber quem é o usuário).
@@ -40,6 +41,9 @@ import java.util.Locale;
  */
 public class RateLimitFilter extends OncePerRequestFilter {
 
+    /** Rotas públicas da página inicial servidas da memória. */
+    private static final Set<String> PUBLIC_READ_PATHS =
+            Set.of("/api/campaigns/active", "/api/product/best-sellers", "/api/launches");
     private static final String MESSAGE = "Too many requests. Try again later.";
 
     private final RateLimiter limiter;
@@ -117,9 +121,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         List<Check> checks = new ArrayList<>();
         boolean post = "POST".equals(request.getMethod());
 
-        // A campanha e os mais vendidos vêm da memória e são pedidos a cada visita: têm limite próprio, também em memória, para não
+        // Estas respostas vêm da memória e são pedidas a cada visita: têm limite próprio, também em memória, para não
         // consultar o banco nem gastar a cota que o visitante usa no catálogo
-        if ("GET".equals(request.getMethod()) && (path.equals("/api/campaigns/active") || path.equals("/api/product/best-sellers"))) {
+        if ("GET".equals(request.getMethod()) && PUBLIC_READ_PATHS.contains(path)) {
             checks.add(new Check("public-read", props.publicRead(), ipKey, true));
             return checks;
         }
