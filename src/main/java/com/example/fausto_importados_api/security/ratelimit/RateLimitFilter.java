@@ -117,9 +117,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         List<Check> checks = new ArrayList<>();
         boolean post = "POST".equals(request.getMethod());
 
-        // A campanha da loja vem da memória e é pedida a cada visita: tem limite próprio, também em memória, para não
+        // A campanha e os mais vendidos vêm da memória e são pedidos a cada visita: têm limite próprio, também em memória, para não
         // consultar o banco nem gastar a cota que o visitante usa no catálogo
-        if ("GET".equals(request.getMethod()) && path.equals("/api/campaigns/active")) {
+        if ("GET".equals(request.getMethod()) && (path.equals("/api/campaigns/active") || path.equals("/api/product/best-sellers"))) {
             checks.add(new Check("public-read", props.publicRead(), ipKey, true));
             return checks;
         }
