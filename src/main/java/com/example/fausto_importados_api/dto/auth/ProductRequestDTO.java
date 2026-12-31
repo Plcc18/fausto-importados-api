@@ -42,6 +42,9 @@ public record ProductRequestDTO(
 
         Boolean featured,
 
+        // Nulo (painel antigo): na criação vale falso; na edição, mantém o que está gravado
+        Boolean bodySplash,
+
         @NotNull(message = "In stock is mandatory!")
         Boolean inStock,
 

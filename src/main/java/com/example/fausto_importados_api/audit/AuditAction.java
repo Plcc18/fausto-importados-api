@@ -50,6 +50,9 @@ public enum AuditAction {
     LAUNCH_UPDATED,
     LAUNCH_DELETED,
 
+    // ── loja ──
+    PRICE_RANGES_UPDATED,
+
     // ── pedidos ──
     ORDER_COMPLETED,
     ORDER_CANCELLED,
