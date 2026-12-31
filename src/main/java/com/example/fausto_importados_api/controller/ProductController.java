@@ -12,6 +12,7 @@ import com.example.fausto_importados_api.mapper.ProductMapper;
 import com.example.fausto_importados_api.model.Product;
 import com.example.fausto_importados_api.model.User;
 import com.example.fausto_importados_api.model.enums.Category;
+import com.example.fausto_importados_api.services.BestSellers;
 import com.example.fausto_importados_api.services.ProductService;
 import com.example.fausto_importados_api.services.exception.InvalidProductException;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -24,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -64,10 +66,16 @@ public class ProductController {
     @Autowired
     private Transactions transactions;
 
+    @Autowired
+    private BestSellers bestSellers;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     // DTO para decrementar estoque de múltiplos produtos de uma vez
     public record StockDecreaseItem(UUID productId, int quantity) {}
+
+    /** Só a ordem: a rota é pública e não revela quanto cada produto vendeu. */
+    public record BestSellersResponse(List<UUID> productIds) {}
 
     // DTO de resposta padrão
     public record ApiResponse(String timeStamp, String message) {}
@@ -86,6 +94,13 @@ public class ProductController {
     public ResponseEntity<ProductResponseDTO> getProduct(@PathVariable UUID id, @AuthenticationPrincipal User user) {
         Product p = productService.findActiveById(id);
         return ResponseEntity.ok(productMapper.toResponseDTO(p, isAdmin(user)));
+    }
+
+    @GetMapping("/best-sellers")
+    public ResponseEntity<BestSellersResponse> getBestSellers() {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(BestSellers.TTL).cachePublic())
+                .body(new BestSellersResponse(bestSellers.get()));
     }
 
     @GetMapping("/featured")

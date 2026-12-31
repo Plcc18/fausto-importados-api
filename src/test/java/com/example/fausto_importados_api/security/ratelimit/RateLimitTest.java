@@ -347,7 +347,22 @@ class RateLimitTest {
         assertThat(anonAdmin(freshIp()).getStatus()).isEqualTo(401);
     }
 
+    /** Pedida a cada visita e servida da memória: não gasta a cota do catálogo, só a de leitura pública (3/1m aqui). */
+    @Test
+    void bestSellers_useTheInMemoryPublicReadLimit() throws Exception {
+        String ip = freshIp();
+        for (int i = 0; i < 3; i++) {
+            assertThat(bestSellers(ip).getStatus()).isEqualTo(200);
+        }
+        assertThat(bestSellers(ip).getStatus()).isEqualTo(429);
+        assertThat(anon(ip).getStatus()).isEqualTo(200);
+    }
+
     // ───────────────────────── auxiliares ─────────────────────────
+
+    private MockHttpServletResponse bestSellers(String ip) throws Exception {
+        return mvc.perform(get("/api/product/best-sellers").header("X-Forwarded-For", ip)).andReturn().getResponse();
+    }
 
     private MockHttpServletResponse anon(String ip) throws Exception {
         return mvc.perform(get("/api/product").header("X-Forwarded-For", ip)).andReturn().getResponse();
