@@ -206,6 +206,7 @@ segredos (chaves sensíveis em `details` viram `[redacted]`). Retenção: 1 ano 
   locks: pedido → produtos por id; administradores → usuário → tokens e códigos.
 - **Estoque**: baixa atômica (`UPDATE ... WHERE stock_quantity >= ?`), tudo ou nada.
 - **Pedidos**: preços, nomes e total vêm do cadastro dos produtos; o que o cliente envia nesses campos é ignorado.
+  Acima do estoque, a criação é recusada com `409 insufficient_stock`, sem reservar unidades.
 - **Lock otimista**: `GET /api/product*` (autenticado como ADMIN) e `GET /api/user*` devolvem `version`. Envie-a no
   PUT/PATCH; se o registro mudou (outra edição ou uma venda), a resposta é `409 { "code": "version_conflict" }`.
   Opcional até `REQUIRE_VERSION=true`.
