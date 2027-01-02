@@ -43,7 +43,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     /** Rotas públicas da página inicial servidas da memória. */
     private static final Set<String> PUBLIC_READ_PATHS =
-            Set.of("/api/campaigns/active", "/api/product/best-sellers", "/api/launches", "/api/price-ranges");
+            Set.of("/api/campaigns/active", "/api/product/best-sellers", "/api/launches", "/api/price-ranges",
+                    "/api/store-contact");
     private static final String MESSAGE = "Too many requests. Try again later.";
 
     private final RateLimiter limiter;

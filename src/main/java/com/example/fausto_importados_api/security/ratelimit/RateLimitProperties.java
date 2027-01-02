@@ -30,8 +30,8 @@ import java.util.stream.Stream;
  * @param apiUser           API em geral, por usuário autenticado
  * @param apiAnon           API em geral, por IP, sem login
  * @param publicRead        leitura pública servida da memória ({@code GET /api/campaigns/active},
- *                          {@code GET /api/product/best-sellers}, {@code GET /api/launches} e
- *                          {@code GET /api/price-ranges}), por IP; contada em memória e fora das regras gerais
+ *                          {@code GET /api/product/best-sellers}, {@code GET /api/launches},
+ *                          {@code GET /api/price-ranges} e {@code GET /api/store-contact}), por IP; contada em memória e fora das regras gerais
  * @param sensitivePaths    caminhos (além de POST /api/orders) que usam a regra {@code publicWrite}
  */
 @ConfigurationProperties(prefix = "security.rate-limit")

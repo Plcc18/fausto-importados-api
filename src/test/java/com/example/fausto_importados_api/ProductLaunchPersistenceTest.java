@@ -4,11 +4,14 @@ import com.example.fausto_importados_api.dto.launch.LaunchDetail;
 import com.example.fausto_importados_api.dto.launch.LaunchInput;
 import com.example.fausto_importados_api.dto.priceranges.PriceRangesDetail;
 import com.example.fausto_importados_api.dto.priceranges.PublicPriceRanges.Range;
+import com.example.fausto_importados_api.dto.storecontact.StoreContactDetail;
+import com.example.fausto_importados_api.dto.storecontact.StoreContactRequests;
 import com.example.fausto_importados_api.model.Product;
 import com.example.fausto_importados_api.model.enums.Category;
 import com.example.fausto_importados_api.repository.ProductRepository;
 import com.example.fausto_importados_api.services.LaunchService;
 import com.example.fausto_importados_api.services.PriceRangesService;
+import com.example.fausto_importados_api.services.StoreContactService;
 import com.example.fausto_importados_api.support.TestPostgres;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -42,6 +45,7 @@ class ProductLaunchPersistenceTest {
     @Autowired LaunchService launches;
     @Autowired ProductRepository products;
     @Autowired PriceRangesService ranges;
+    @Autowired StoreContactService contact;
 
     @Test
     void reordersShrinksGrowsAndDeletes() {
@@ -75,6 +79,26 @@ class ProductLaunchPersistenceTest {
         assertThat(ranges.published().luxury().max()).isEqualByComparingTo("999.99");
 
         assertThat(ranges.update(new PriceRangesDetail(seeded.gift(), seeded.luxury(), edited.version())).luxury().max()).isNull();
+    }
+
+    @Test
+    void theStoreWhatsappStartsWithTheOldNumber_andChangesAfterTheTest() {
+        StoreContactDetail seeded = contact.detail();
+        assertThat(seeded.whatsapp()).isEqualTo("5585996375030");
+        assertThat(seeded.confirmedAt()).isNull();
+
+        try {
+            StoreContactDetail edited = change("8533334444", seeded.version());
+            assertThat(edited.whatsapp()).isEqualTo("558533334444");
+            assertThat(edited.confirmedAt()).isNotNull();
+        } finally {
+            assertThat(change(seeded.whatsapp(), contact.detail().version()).whatsapp()).isEqualTo(seeded.whatsapp());
+        }
+    }
+
+    private StoreContactDetail change(String whatsapp, Long version) {
+        StoreContactDetail started = contact.startTest(new StoreContactRequests.StartTest(whatsapp, version));
+        return contact.confirm(new StoreContactRequests.Confirm(started.test().code(), started.version()));
     }
 
     private List<UUID> stored(UUID id) {
