@@ -66,8 +66,9 @@ class IdempotencyConcurrencyTest extends ConcurrencyTestSupport {
     @Test
     void aFailedAttemptIsNotRemembered() {
         Session admin = admin();
-        Product product = newProduct(0);
+        Product product = newProduct(1);
         String order = placeOrder(product, 1);
+        jdbc.update("update products set stock_quantity = 0 where id = ?", product.getId()); // vendido fora da loja
         Map<String, String> headers = Map.of("Idempotency-Key", UUID.randomUUID().toString());
 
         assertThat(call("POST", "/api/orders/" + order + "/complete", admin, null, headers).status()).isEqualTo(409);
