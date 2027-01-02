@@ -85,6 +85,25 @@ class OrderStockApiTest extends CampaignApiTestSupport {
         assertThat(inCatalog(low).has("stockQuantity")).isFalse();
     }
 
+    @Test
+    void aFractionalQuantityIsRefused_insteadOfCut() throws Exception {
+        UUID id = product(5);
+
+        assertThat(send(Map.of("productId", id, "quantity", 1.5)).status()).isEqualTo(400);
+        assertThat(orders.count()).isZero();
+
+        assertThat(patchStock(id, 2.5).status()).isEqualTo(400);
+        assertThat(products.findById(id).orElseThrow().getStockQuantity()).isEqualTo(5);
+        assertThat(patchStock(id, 2).status()).isEqualTo(200);
+        assertThat(products.findById(id).orElseThrow().getStockQuantity()).isEqualTo(2);
+    }
+
+    private Res patchStock(UUID id, Number quantity) throws Exception {
+        long version = products.findById(id).orElseThrow().getVersion();
+        return call("PATCH", "/api/product/" + id, admin.token(),
+                Map.of("stockQuantity", quantity, "version", version), Map.of());
+    }
+
     private JsonNode inCatalog(UUID id) throws Exception {
         for (JsonNode p : call("GET", "/api/product", null, null, Map.of()).body().path("content")) {
             if (p.path("id").asText().equals(id.toString())) return p;
