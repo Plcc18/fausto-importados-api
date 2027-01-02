@@ -52,6 +52,8 @@ public enum AuditAction {
 
     // ── loja ──
     PRICE_RANGES_UPDATED,
+    STORE_WHATSAPP_TEST_STARTED,
+    STORE_WHATSAPP_CONFIRMED,
 
     // ── pedidos ──
     ORDER_COMPLETED,

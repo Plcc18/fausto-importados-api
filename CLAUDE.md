@@ -52,6 +52,7 @@ Camadas em `com.example.fausto_importados_api`: `controller` → `services` → 
 ### Domínio
 - Produtos têm exclusão lógica (`active`); identidade única por nome, marca e tamanho entre os ativos. `stockQuantity` e `version` só são devolvidos a administradores; a loja recebe `availableQuantity` apenas quando restam 5 unidades ou menos.
 - Pedidos são criados sem login, com nomes, preços e total calculados no servidor. Pedido acima do estoque é recusado com `409 insufficient_stock` (`items` com o que resta), sem reservar: o estoque só baixa quando o admin conclui o pedido.
+- O WhatsApp da loja (`StoreContactService`) só troca depois de um teste: a API gera um código, o painel o envia ao número novo e o administrador digita o que chegou.
 - Upload (`/api/upload`) vai para o Cloudinary, com limite de 5 MB por arquivo (`spring.servlet.multipart`, um só para tudo). Produtos usam o campo `image`; campanhas usam `?folder=campaigns` e o campo `file`, com o tipo conferido pelo conteúdo (JPEG, PNG ou WebP; SVG recusado).
 
 ## Documentação existente
