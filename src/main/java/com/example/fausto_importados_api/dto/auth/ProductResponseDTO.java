@@ -27,12 +27,19 @@ public record ProductResponseDTO(
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
 
+        // Quantas unidades a loja deixa pedir. Ausente quando há mais que LOW_STOCK: o estoque não é divulgado
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Integer availableQuantity,
+
         // Só para administradores (ausentes na resposta pública)
         @JsonInclude(JsonInclude.Include.NON_NULL)
         Integer stockQuantity,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         Long version
 ) {
+    /** Até aqui a loja recebe a quantidade, para limitar a escolha; acima, só a criação do pedido confere. */
+    static final int LOW_STOCK = 5;
+
     public static ProductResponseDTO fromProduct(Product product, boolean admin) {
         return new ProductResponseDTO(
                 product.getId(),
@@ -51,6 +58,7 @@ public record ProductResponseDTO(
                 product.getActive(),
                 product.getCreatedAt(),
                 product.getUpdatedAt(),
+                product.sellableQuantity() <= LOW_STOCK ? product.sellableQuantity() : null,
                 admin ? product.getStockQuantity() : null,
                 admin ? product.getVersion() : null
         );

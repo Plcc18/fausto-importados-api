@@ -136,7 +136,7 @@ tempo; uma janela inteira sem uso o enche de novo. A checagem e o gasto da ficha
 | `RATE_LIMIT_PUBLIC_WRITE` | `3/1h` | IP, em `POST /api/orders` e nos caminhos de `security.rate-limit.sensitive-paths` (cadastro e recuperação de senha, quando existirem) |
 | `RATE_LIMIT_API_USER` | `100/1m` | usuário logado (independe do IP) |
 | `RATE_LIMIT_API_ANON` | `60/1m` | IP, sem login |
-| `RATE_LIMIT_PUBLIC_READ` | `120/1m` | IP, só em `GET /api/campaigns/active`, `GET /api/product/best-sellers`, `GET /api/launches` e `GET /api/price-ranges`. Contado **em memória** (cada instância conta sozinha) e fora das duas regras acima: a rota vem do cache e não consulta o banco |
+| `RATE_LIMIT_PUBLIC_READ` | `120/1m` | IP, só em `GET /api/campaigns/active`, `GET /api/product/best-sellers`, `GET /api/launches`, `GET /api/price-ranges` e `GET /api/store-contact`. Contado **em memória** (cada instância conta sozinha) e fora das duas regras acima: a rota vem do cache e não consulta o banco |
 
 Formato `máximo/janela` (`5/15m`, `100/1m`, `3/1h`). `RATE_LIMIT_ENABLED=false` desliga tudo. Além disto, o bloqueio
 progressivo do login (`LoginThrottle`, dobra até 30 min e libera sozinho) continua valendo por conta e por IP.
@@ -206,6 +206,7 @@ segredos (chaves sensíveis em `details` viram `[redacted]`). Retenção: 1 ano 
   locks: pedido → produtos por id; administradores → usuário → tokens e códigos.
 - **Estoque**: baixa atômica (`UPDATE ... WHERE stock_quantity >= ?`), tudo ou nada.
 - **Pedidos**: preços, nomes e total vêm do cadastro dos produtos; o que o cliente envia nesses campos é ignorado.
+  Acima do estoque, a criação é recusada com `409 insufficient_stock`, sem reservar unidades.
 - **Lock otimista**: `GET /api/product*` (autenticado como ADMIN) e `GET /api/user*` devolvem `version`. Envie-a no
   PUT/PATCH; se o registro mudou (outra edição ou uma venda), a resposta é `409 { "code": "version_conflict" }`.
   Opcional até `REQUIRE_VERSION=true`.
@@ -235,6 +236,10 @@ Antes de implantar, veja [docs/OPERATIONS.md](docs/OPERATIONS.md), seção 12.
 | GET, POST, PUT, DELETE | `/api/admin/launches` | Gestão das novidades (até 8, com até 60 produtos cada) | ADMIN |
 | GET    | `/api/price-ranges`  | Faixas de preço dos botões "Presente" e "Luxo" | Público |
 | GET, PUT | `/api/admin/price-ranges` | Consulta e edição das faixas (a edição envia a `version`) | ADMIN |
+| GET    | `/api/store-contact` | WhatsApp da loja | Público |
+| GET    | `/api/admin/store-contact` | WhatsApp atual, data da confirmação e teste em andamento | ADMIN |
+| PUT    | `/api/admin/store-contact/test` | Começa o teste de um número (o atual continua valendo) | ADMIN + 2FA |
+| PUT    | `/api/admin/store-contact` | Troca o número, com o código recebido no teste | ADMIN + 2FA |
 | POST   | `/api/products`      | Cria produto        | ADMIN   |
 | PUT    | `/api/products/{id}` | Atualiza produto    | ADMIN   |
 | PATCH  | `/api/products/{id}` | Atualização parcial | ADMIN   |

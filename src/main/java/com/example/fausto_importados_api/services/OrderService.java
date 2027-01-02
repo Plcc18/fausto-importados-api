@@ -11,6 +11,7 @@ import com.example.fausto_importados_api.model.Product;
 import com.example.fausto_importados_api.model.enums.OrderStatus;
 import com.example.fausto_importados_api.repository.OrderRepository;
 import com.example.fausto_importados_api.services.exception.InsufficientStockException;
+import com.example.fausto_importados_api.services.exception.OutOfStockException;
 import com.example.fausto_importados_api.services.exception.InvalidOrderException;
 import com.example.fausto_importados_api.services.exception.InvalidOrderStatusException;
 import com.example.fausto_importados_api.services.exception.OrderNotFoundException;
@@ -57,6 +58,10 @@ public class OrderService {
      * recebido valem o produto, a quantidade e os dados de contato. O desconto é o da campanha no ar neste instante,
      * lida do banco (e não do cache da loja).
      *
+     * <p>O estoque é conferido, mas não reservado: só a conclusão do pedido dá baixa. Dois clientes ainda podem pedir a
+     * mesma última unidade, e aí vale o pedido concluído primeiro.
+     *
+     * @throws OutOfStockException 409 {@code insufficient_stock} se pedirem mais do que há
      * @throws ApiProblemException 409 {@code price_changed} se o total que o cliente viu não é o calculado agora
      */
     public Order createOrder(CreateOrderDTO dto) {
@@ -67,6 +72,7 @@ public class OrderService {
             if (products.size() != ids.size()) {
                 throw new InvalidOrderException("Um dos produtos do pedido não está mais disponível.");
             }
+            requireStock(dto, products);
             Map<UUID, BigDecimal> basePrices = products.values().stream()
                     .collect(Collectors.toMap(Product::getId, Product::getPrice));
             Order order = orderMapper.toEntity(dto, products,
@@ -77,6 +83,17 @@ public class OrderService {
             }
             return orderRepository.saveAndFlush(order);
         });
+    }
+
+    private static void requireStock(CreateOrderDTO dto, Map<UUID, Product> products) {
+        // Soma por produto: o mesmo pode vir em mais de um item
+        SortedMap<UUID, Integer> quantities = dto.items().stream().collect(Collectors.toMap(
+                CreateOrderDTO.ItemDTO::productId, CreateOrderDTO.ItemDTO::quantity, Math::addExact, TreeMap::new));
+        List<OutOfStockException.Shortage> shortages = quantities.entrySet().stream()
+                .filter(e -> e.getValue() > products.get(e.getKey()).sellableQuantity())
+                .map(e -> new OutOfStockException.Shortage(e.getKey(), products.get(e.getKey()).sellableQuantity()))
+                .toList();
+        if (!shortages.isEmpty()) throw new OutOfStockException(shortages);
     }
 
     // For notifications panel — shows all orders regardless of hidden flags

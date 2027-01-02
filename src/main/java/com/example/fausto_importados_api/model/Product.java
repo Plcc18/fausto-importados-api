@@ -103,6 +103,11 @@ public class Product {
     @Column(nullable = false)
     private Long version;
 
+    /** Quantas unidades um cliente pode pedir agora. */
+    public int sellableQuantity() {
+        return Boolean.TRUE.equals(inStock) && stockQuantity != null ? stockQuantity : 0;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

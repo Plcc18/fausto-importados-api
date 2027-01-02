@@ -1,6 +1,7 @@
 package com.example.fausto_importados_api.exception;
 
 import com.example.fausto_importados_api.concurrency.ApiProblemException;
+import com.example.fausto_importados_api.services.exception.OutOfStockException;
 import com.example.fausto_importados_api.concurrency.DbErrors;
 import com.example.fausto_importados_api.concurrency.Versions;
 import com.example.fausto_importados_api.dto.validation.InvalidField;
@@ -62,6 +63,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ApiProblemException.class)
     public ResponseEntity<?> handleProblem(ApiProblemException ex) {
         return problem(ex.status(), ex.code(), ex.getMessage());
+    }
+
+    @ExceptionHandler(OutOfStockException.class)
+    public ResponseEntity<?> handleOutOfStock(OutOfStockException ex) {
+        Map<String, Object> body = new LinkedHashMap<>(body(ex.code(), ex.getMessage()));
+        body.put("items", ex.items());
+        return ResponseEntity.status(ex.status()).body(body);
     }
 
     @ExceptionHandler(FieldValidationException.class)

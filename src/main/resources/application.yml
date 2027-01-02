@@ -7,6 +7,11 @@ spring:
   config:
     import: "optional:file:.env[.properties]"
 
+  # Campo inteiro (estoque, quantidade) recusa 1.5 em vez de gravar 1 sem avisar
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+
   # Upload de imagens. Vale para produtos e campanhas (o limite do Spring é um só). Sem isto o padrão seria 1 MB
   servlet:
     multipart:
